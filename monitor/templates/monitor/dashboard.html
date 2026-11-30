@@ -245,8 +245,18 @@
 </div>
 
 <script>
-    let socketGlobal = null;
+    /*
+     * JavaScript del dashboard: la parte de la VISTA que se actualiza sola.
+     * EXPLICAR - dashboard.html
+     * QUÉ:     abre un WebSocket con el servidor y repinta la página con cada mensaje.
+     * CÓMO:    conectarWebSocket() abre la conexión; onmessage recibe el JSON cada 5 s
+     *          y actualiza textos, barras, alertas y la tabla; onclose reintenta a los 3 s.
+     * POR QUÉ: la página no se recarga: el servidor envía los datos (tiempo real).
+     */
+    let socketGlobal = null;  // conexión WebSocket, usada también por los botones de simular
 
+    // Ajusta el ancho de una barra al porcentaje y la pinta en rojo si está en alerta.
+    // La batería es al revés: alerta cuando el valor es BAJO.
     function actualizarBarra(id, valor, umbral, esBateria = false) {
         const el = document.getElementById(id);
         if (!el) return;
@@ -255,6 +265,8 @@
         el.classList.toggle('danger', alerta);
     }
 
+    // Botones "Simular anomalía": envían un comando al servidor por el WebSocket.
+    // El servidor responde con valores simulados (ver receive() en consumers.py).
     function simularAnomalia(tipo) {
         if (socketGlobal && socketGlobal.readyState === WebSocket.OPEN) {
             socketGlobal.send(JSON.stringify({ accion: 'simular_anomalia', tipo: tipo }));
@@ -266,21 +278,25 @@
     function conectarWebSocket() {
         const badge = document.getElementById('estado-conexion');
         const bannerDesconexion = document.getElementById('alerta-desconexion');
+        // ws:// en http y wss:// (cifrado) en https
         const protocolo = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
         const socket = new WebSocket(protocolo + window.location.host + '/ws/telemetria/');
         socketGlobal = socket;
 
+        // Conexión abierta: indicador en verde
         socket.onopen = function () {
             badge.textContent = 'WEBSOCKET ACTIVO';
             badge.className = 'status-pill online';
             bannerDesconexion.style.display = 'none';
         };
 
+        // Llega un mensaje del servidor (cada 5 s o al simular): texto JSON -> objeto
         socket.onmessage = function (event) {
             const data = JSON.parse(event.data);
 
             document.getElementById('ultimo-ping').textContent = data.hora_servidor;
 
+            // Texto y barra de cada recurso (los umbrales coinciden con consumers.py)
             document.getElementById('txt-cpu').textContent = data.cpu + '%';
             actualizarBarra('bar-cpu', data.cpu, 85);
 
@@ -293,6 +309,7 @@
             const bloqueBat = document.getElementById('bloque-bateria');
             const textoSinBat = document.getElementById('texto-sin-bateria');
 
+            // null = el equipo no tiene batería (PC de escritorio): se oculta ese bloque
             if (data.bateria !== null) {
                 bloqueBat.hidden = false;
                 textoSinBat.hidden = true;
@@ -303,6 +320,7 @@
                 textoSinBat.hidden = false;
             }
 
+            // Banner rojo y borde del panel solo si hay alertas activas
             const bannerCritica = document.getElementById('alerta-critica');
             bannerCritica.style.display = data.en_alerta ? 'block' : 'none';
             document.getElementById('panel-equipo').classList.toggle('critico', data.en_alerta);
@@ -311,6 +329,7 @@
                 document.getElementById('lista-criticos').innerHTML = data.alertas_activas.map(a => `<li>${a}</li>`).join('');
             }
 
+            // Tabla con los últimos registros críticos guardados en la base de datos
             if (data.historial_bd.length > 0) {
                 document.getElementById('tabla-registros').innerHTML = data.historial_bd.map(r => `
                     <tr>
@@ -323,6 +342,7 @@
             }
         };
 
+        // Se perdió la conexión: aviso y reintento automático a los 3 segundos
         socket.onclose = function () {
             badge.textContent = 'DESCONECTADO';
             badge.className = 'status-pill offline';
@@ -330,12 +350,13 @@
             setTimeout(conectarWebSocket, 3000);
         };
 
+        // Ante un error se cierra; onclose se encarga de reconectar
         socket.onerror = function () {
             socket.close();
         };
     }
 
-    conectarWebSocket();
+    conectarWebSocket();  // se ejecuta al cargar la página
 </script>
 </body>
 </html>

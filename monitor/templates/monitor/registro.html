@@ -16,6 +16,7 @@
 <body>
 <div class="box">
     <h2 style="margin-top:0;">Registrar Usuario</h2>
+    <!-- Formulario para crear usuario. form.as_p dibuja los campos de UserCreationForm (views.registro_view), con sus reglas de contraseña; csrf_token protege el formulario contra envíos falsos. -->
     <form method="post">
         {% csrf_token %}
         {{ form.as_p }}

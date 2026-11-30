@@ -15,6 +15,7 @@
 <body>
 <div class="box">
     <h2 style="margin-top:0;">Acceso al Monitor</h2>
+    <!-- Formulario de inicio de sesión. form.as_p dibuja los campos de AuthenticationForm (views.login_view); csrf_token protege el formulario contra envíos falsos. -->
     <form method="post">
         {% csrf_token %}
         {{ form.as_p }}
