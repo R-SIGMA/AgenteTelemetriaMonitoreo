@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Iniciar Sesión - Telemetría</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .box { background: #1e293b; padding: 30px; border-radius: 12px; width: 100%; max-width: 360px; border: 1px solid #334155; }
+        input { width: 100%; padding: 10px; margin: 6px 0 14px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: white; box-sizing: border-box; }
+        button { width: 100%; padding: 11px; background: #2563eb; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        a { color: #38bdf8; text-decoration: none; font-size: 14px; }
+        .errorlist { color: #fca5a5; font-size: 13px; padding-left: 16px; }
+    </style>
+</head>
+<body>
+<div class="box">
+    <h2 style="margin-top:0;">Acceso al Monitor</h2>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Entrar</button>
+    </form>
+    <p style="text-align:center; margin-top:16px;">
+        ¿No tienes cuenta? <a href="{% url 'registro' %}">Crear usuario nuevo</a>
+    </p>
+</div>
+</body>
+</html>

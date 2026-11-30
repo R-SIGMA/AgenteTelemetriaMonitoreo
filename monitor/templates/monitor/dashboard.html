@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Telemetría - {{ datos.nombre }}</title>
+    <style>
+        .sin-bateria {
+            color: #94a3b8;
+            font-size: 13px;
+            margin: 0;
+        }
+        [hidden] {
+            display: none !important;
+        }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #0f172a;
+            color: #f8fafc;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container { width: 100%; max-width: 740px; }
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1e293b;
+            padding: 12px 20px;
+            border-radius: 10px;
+            margin-bottom: 14px;
+            border: 1px solid #334155;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .sim-panel {
+            background: #1e293b;
+            padding: 12px 18px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border: 1px solid #334155;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .sim-buttons {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .btn-sim {
+            background: #334155;
+            color: #f8fafc;
+            border: 1px solid #475569;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        .btn-sim:hover { background: #d97706; border-color: #f59e0b; }
+        .btn-sim.total { background: #b91c1c; border-color: #ef4444; }
+        .btn-sim.total:hover { background: #991b1b; }
+        .status-pill {
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .online { background: #16a34a; color: white; }
+        .offline { background: #dc2626; color: white; animation: parpadeo 1s infinite; }
+        .alert-banner {
+            background: #dc2626;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+            animation: parpadeo 1.2s infinite;
+        }
+        @keyframes parpadeo {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .card {
+            background: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 14px;
+            padding: 24px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .card.critico {
+            border-color: #ef4444;
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.35);
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .device-badge {
+            background: #2563eb;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+        .metrica { margin-bottom: 16px; }
+        .metrica-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+        .bar-bg {
+            background: #334155;
+            height: 12px;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            width: 0%;
+            height: 100%;
+            background: #38bdf8;
+            transition: width 0.4s ease, background-color 0.3s;
+        }
+        .bar-fill.danger { background: #ef4444; }
+        .historial {
+            margin-top: 20px;
+            background: #1e293b;
+            padding: 18px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+        th, td {
+            text-align: left;
+            padding: 8px;
+            border-bottom: 1px solid #334155;
+        }
+        a.btn-new { color: #38bdf8; font-size: 13px; text-decoration: none; }
+        a.btn-out { color: #fca5a5; text-decoration: none; font-size: 13px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Barra superior -->
+    <div class="topbar">
+        <div>
+            Usuario: <strong>{{ request.user.username }}</strong> |
+            <a href="{% url 'registro' %}" class="btn-new">+ Nuevo usuario</a>
+        </div>
+        <div style="display:flex; align-items:center; gap:12px;">
+            <span id="estado-conexion" class="status-pill online">CONECTANDO...</span>
+            <a href="{% url 'logout' %}" class="btn-out">Salir</a>
+        </div>
+    </div>
+
+    <!-- Panel de Simulación de Eventos Anómalos -->
+    <div class="sim-panel">
+        <span style="font-size:13px; color:#94a3b8; font-weight:600;">⚡ Simular anomalía:</span>
+        <div class="sim-buttons">
+            <button type="button" class="btn-sim" onclick="simularAnomalia('cpu')">Exceso CPU</button>
+            <button type="button" class="btn-sim" onclick="simularAnomalia('ram')">Exceso RAM</button>
+            <button type="button" class="btn-sim" onclick="simularAnomalia('disco')">Disco Lleno</button>
+            <button type="button" class="btn-sim" onclick="simularAnomalia('bateria')">Batería Baja</button>
+            <button type="button" class="btn-sim total" onclick="simularAnomalia('total')">Fallo Total</button>
+        </div>
+    </div>
+
+    <!-- Alerta de desconexión -->
+    <div id="alerta-desconexion" class="alert-banner">
+        🚨 <strong>SIN CONEXIÓN CON EL EQUIPO:</strong> El WebSocket perdió conexión con el servidor.
+    </div>
+
+    <!-- Alerta de recursos críticos -->
+    <div id="alerta-critica" class="alert-banner">
+        ⚠️ <strong>RECURSOS EN ESTADO CRÍTICO:</strong>
+        <ul id="lista-criticos" style="margin: 6px 0 0 0; padding-left: 20px;"></ul>
+    </div>
+
+    <!-- Panel de métricas -->
+    <div id="panel-equipo" class="card">
+        <div class="card-header">
+            <div>
+                <h2 style="margin:0;">{{ datos.nombre }}</h2>
+                <small style="color:#94a3b8;">{{ datos.os }} • Último ping: <span id="ultimo-ping">--:--:--</span></small>
+            </div>
+            <span class="device-badge">{{ datos.tipo }}</span>
+        </div>
+
+        <div class="metrica">
+            <div class="metrica-label"><span>CPU</span><span id="txt-cpu">{{ datos.cpu }}%</span></div>
+            <div class="bar-bg"><div id="bar-cpu" class="bar-fill"></div></div>
+        </div>
+
+        <div class="metrica">
+            <div class="metrica-label"><span>Memoria RAM</span><span id="txt-ram">{{ datos.ram }}%</span></div>
+            <div class="bar-bg"><div id="bar-ram" class="bar-fill"></div></div>
+        </div>
+
+        <div class="metrica">
+            <div class="metrica-label"><span>Almacenamiento Total</span><span id="txt-disco">{{ datos.disco }}%</span></div>
+            <div class="bar-bg"><div id="bar-disco" class="bar-fill"></div></div>
+        </div>
+
+        <div id="bloque-bateria" class="metrica" {% if datos.bateria is None %}hidden{% endif %}>
+            <div class="metrica-label"><span>Batería</span><span id="txt-bateria">{{ datos.bateria|default:0 }}%</span></div>
+            <div class="bar-bg"><div id="bar-bateria" class="bar-fill"></div></div>
+        </div>
+
+        <p id="texto-sin-bateria" class="sin-bateria" {% if datos.bateria is not None %}hidden{% endif %}>
+            Alimentación directa (Sin batería física detectada)
+        </p>
+    </div>
+
+    <!-- Tabla de registros críticos -->
+    <div class="historial">
+        <h4 style="margin:0; color:#94a3b8;">Registros de Estados Críticos Guardados</h4>
+        <table>
+            <thead>
+                <tr>
+                    <th>Fecha/Hora</th>
+                    <th>Recurso</th>
+                    <th>Detalle</th>
+                    <th>Usuario</th>
+                </tr>
+            </thead>
+            <tbody id="tabla-registros">
+                <tr><td colspan="4" style="color:#64748b;">Sin eventos críticos registrados</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let socketGlobal = null;
+
+    function actualizarBarra(id, valor, umbral, esBateria = false) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.style.width = valor + '%';
+        const alerta = esBateria ? (valor <= umbral) : (valor >= umbral);
+        el.classList.toggle('danger', alerta);
+    }
+
+    function simularAnomalia(tipo) {
+        if (socketGlobal && socketGlobal.readyState === WebSocket.OPEN) {
+            socketGlobal.send(JSON.stringify({ accion: 'simular_anomalia', tipo: tipo }));
+        } else {
+            alert('El WebSocket no está conectado.');
+        }
+    }
+
+    function conectarWebSocket() {
+        const badge = document.getElementById('estado-conexion');
+        const bannerDesconexion = document.getElementById('alerta-desconexion');
+        const protocolo = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+        const socket = new WebSocket(protocolo + window.location.host + '/ws/telemetria/');
+        socketGlobal = socket;
+
+        socket.onopen = function () {
+            badge.textContent = 'WEBSOCKET ACTIVO';
+            badge.className = 'status-pill online';
+            bannerDesconexion.style.display = 'none';
+        };
+
+        socket.onmessage = function (event) {
+            const data = JSON.parse(event.data);
+
+            document.getElementById('ultimo-ping').textContent = data.hora_servidor;
+
+            document.getElementById('txt-cpu').textContent = data.cpu + '%';
+            actualizarBarra('bar-cpu', data.cpu, 85);
+
+            document.getElementById('txt-ram').textContent = data.ram + '%';
+            actualizarBarra('bar-ram', data.ram, 85);
+
+            document.getElementById('txt-disco').textContent = data.disco + '%';
+            actualizarBarra('bar-disco', data.disco, 90);
+
+            const bloqueBat = document.getElementById('bloque-bateria');
+            const textoSinBat = document.getElementById('texto-sin-bateria');
+
+            if (data.bateria !== null) {
+                bloqueBat.hidden = false;
+                textoSinBat.hidden = true;
+                document.getElementById('txt-bateria').textContent = `${data.bateria}% ${data.cargando ? '(Cargando)' : '(Desconectada)'}`;
+                actualizarBarra('bar-bateria', data.bateria, 20, true);
+            } else {
+                bloqueBat.hidden = true;
+                textoSinBat.hidden = false;
+            }
+
+            const bannerCritica = document.getElementById('alerta-critica');
+            bannerCritica.style.display = data.en_alerta ? 'block' : 'none';
+            document.getElementById('panel-equipo').classList.toggle('critico', data.en_alerta);
+
+            if (data.en_alerta) {
+                document.getElementById('lista-criticos').innerHTML = data.alertas_activas.map(a => `<li>${a}</li>`).join('');
+            }
+
+            if (data.historial_bd.length > 0) {
+                document.getElementById('tabla-registros').innerHTML = data.historial_bd.map(r => `
+                    <tr>
+                        <td>${r.fecha}</td>
+                        <td><strong>${r.recurso}</strong></td>
+                        <td style="color:#fca5a5;">${r.detalle}</td>
+                        <td>${r.usuario_activo__username || '-'}</td>
+                    </tr>
+                `).join('');
+            }
+        };
+
+        socket.onclose = function () {
+            badge.textContent = 'DESCONECTADO';
+            badge.className = 'status-pill offline';
+            bannerDesconexion.style.display = 'block';
+            setTimeout(conectarWebSocket, 3000);
+        };
+
+        socket.onerror = function () {
+            socket.close();
+        };
+    }
+
+    conectarWebSocket();
+</script>
+</body>
+</html>
