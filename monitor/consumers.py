@@ -18,6 +18,7 @@ from channels.db import database_sync_to_async
 from django.utils import timezone
 from django.contrib.auth.models import User
 from .models import RegistroCritico
+from .lector_c import leer_con_c  # lectura del hardware hecha en C (c/telemetria.c)
 
 # Umbrales críticos (%): si un valor llega a estos límites, se marca como alerta
 UMBRAL_CPU = 85.0
@@ -130,14 +131,24 @@ class TelemetriaConsumer(AsyncWebsocketConsumer):
         #          solo reemplaza valores y se marca con [SIMULADO] en el historial.
         usuario = User.objects.filter(id=self.user_id).first()
 
-        # 1. Lecturas reales base
-        cpu = psutil.cpu_percent(interval=0.2)
-        ram = psutil.virtual_memory().percent
-        disco = obtener_uso_disco_real()
+        # 1. Lecturas reales base: primero con C; si la DLL no está, con psutil
+        lectura_c = leer_con_c(200)
+        if lectura_c is not None:
+            cpu = lectura_c['cpu']
+            ram = lectura_c['ram']
+            disco = lectura_c['disco']
+            bateria = lectura_c['bateria']
+            cargando = lectura_c['cargando']
+            fuente = 'C (API del sistema)'
+        else:
+            cpu = psutil.cpu_percent(interval=0.2)
+            ram = psutil.virtual_memory().percent
+            disco = obtener_uso_disco_real()
 
-        bat = psutil.sensors_battery()  # None si el equipo no tiene batería
-        bateria = round(bat.percent, 1) if bat else None
-        cargando = bat.power_plugged if bat else None
+            bat = psutil.sensors_battery()  # None si el equipo no tiene batería
+            bateria = round(bat.percent, 1) if bat else None
+            cargando = bat.power_plugged if bat else None
+            fuente = 'psutil'
 
         # 2. Sobrescribir valores según el botón de simulación presionado
         if tipo_simulacion in ('cpu', 'total'):
@@ -209,4 +220,5 @@ class TelemetriaConsumer(AsyncWebsocketConsumer):
             'alertas_activas': [c[2] for c in criticos],
             'historial_bd': registros,
             'hora_servidor': timezone.localtime(timezone.now()).strftime('%H:%M:%S'),
+            'fuente': fuente,  # quién hizo la lectura: C o psutil
         }

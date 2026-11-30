@@ -226,3 +226,6 @@ __marimo__/
 __pycache__/
 *.pyc
 db.sqlite3
+
+# Librería de C compilada en Linux (solo pruebas)
+*.so

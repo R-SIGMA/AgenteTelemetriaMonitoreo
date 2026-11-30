@@ -18,6 +18,7 @@ from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from .models import RegistroCritico
 from .consumers import obtener_uso_disco_real
+from .lector_c import leer_con_c  # lectura del hardware hecha en C (c/telemetria.c)
 
 # Umbrales críticos (%): si un valor llega a estos límites, se marca como alerta
 UMBRAL_CPU = 85.0
@@ -29,27 +30,38 @@ UMBRAL_BATERIA = 20.0
 def leer_hardware():
     # EXPLICAR 1/3 - views.py
     # QUÉ:     toma una lectura del hardware del equipo.
-    # CÓMO:    pide a psutil CPU, RAM y batería, y el disco a obtener_uso_disco_real().
-    # POR QUÉ: no escribimos un driver: psutil lee lo que el sistema operativo ya expone.
-    cpu = psutil.cpu_percent(interval=0.3)  # mide la CPU durante 0.3 segundos
-    ram = psutil.virtual_memory().percent   # porcentaje de RAM usada
-    ruta_disco = 'C:\\' if platform.system() == 'Windows' else '/'  # (no se usa: ver la línea siguiente)
-    disco = obtener_uso_disco_real()        # suma todas las particiones del equipo
+    # CÓMO:    primero la pide a la librería en C (lector_c.py); si no está compilada,
+    #          usa psutil para CPU, RAM y batería, y obtener_uso_disco_real() para el disco.
+    # POR QUÉ: no escribimos un driver: C y psutil leen lo que el sistema operativo ya expone.
+    lectura_c = leer_con_c(300)
+    if lectura_c is not None:
+        cpu = lectura_c['cpu']
+        ram = lectura_c['ram']
+        disco = lectura_c['disco']
+        bateria = lectura_c['bateria']
+        cargando = lectura_c['cargando']
+        fuente = 'C (API del sistema)'
+    else:
+        cpu = psutil.cpu_percent(interval=0.3)  # mide la CPU durante 0.3 segundos
+        ram = psutil.virtual_memory().percent   # porcentaje de RAM usada
+        disco = obtener_uso_disco_real()        # suma todas las particiones del equipo
 
-    bat = psutil.sensors_battery()          # devuelve None si el equipo no tiene batería
-    bateria = round(bat.percent, 1) if bat else None
-    cargando = bat.power_plugged if bat else None
+        bat = psutil.sensors_battery()          # devuelve None si el equipo no tiene batería
+        bateria = round(bat.percent, 1) if bat else None
+        cargando = bat.power_plugged if bat else None
+        fuente = 'psutil'
 
     # Diccionario con todo lo que necesita el dashboard
     return {
         'nombre': socket.gethostname(),
-        'tipo': 'Laptop' if bat is not None else 'PC / Servidor',
+        'tipo': 'Laptop' if bateria is not None else 'PC / Servidor',
         'os': f"{platform.system()} {platform.release()}",
         'cpu': cpu,
         'ram': ram,
         'disco': disco,
         'bateria': bateria,
         'cargando': cargando,
+        'fuente': fuente,  # quién hizo la lectura: C o psutil
     }
 
 

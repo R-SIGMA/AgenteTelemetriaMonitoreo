@@ -195,7 +195,7 @@
         <div class="card-header">
             <div>
                 <h2 style="margin:0;">{{ datos.nombre }}</h2>
-                <small style="color:#94a3b8;">{{ datos.os }} • Último ping: <span id="ultimo-ping">--:--:--</span></small>
+                <small style="color:#94a3b8;">{{ datos.os }} • Último ping: <span id="ultimo-ping">--:--:--</span> • Lectura: <span id="fuente-lectura">{{ datos.fuente }}</span></small>
             </div>
             <span class="device-badge">{{ datos.tipo }}</span>
         </div>
@@ -295,6 +295,7 @@
             const data = JSON.parse(event.data);
 
             document.getElementById('ultimo-ping').textContent = data.hora_servidor;
+            document.getElementById('fuente-lectura').textContent = data.fuente;  // C o psutil
 
             // Texto y barra de cada recurso (los umbrales coinciden con consumers.py)
             document.getElementById('txt-cpu').textContent = data.cpu + '%';
